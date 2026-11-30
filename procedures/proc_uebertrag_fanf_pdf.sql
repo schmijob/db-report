@@ -3,12 +3,19 @@
 DROP PROCEDURE IF EXISTS `proc_uebertrag_fanf_pdf`//
 CREATE DEFINER=CURRENT_USER PROCEDURE `proc_uebertrag_fanf_pdf`()
 SQL SECURITY DEFINER BEGIN
+DECLARE v_has_import TINYINT DEFAULT 0;
+
+SET v_has_import = EXISTS (
+    SELECT 1 FROM tbl_import_fanf_pdf
+);
+
 ############################################################
 ## VORBEREITEN
 ## 
 ############################################################
 
 -- Einen Zeitstempel je Datei vergeben. Gezählt werden Dateien, nicht PDF-Zeilen.
+IF v_has_import = 1 THEN
 UPDATE tbl_import_fanf_pdf t
 JOIN (
     SELECT files.filename
@@ -53,68 +60,143 @@ IF EXISTS (
     SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'FANF PDF: Datei-Zeitstempel konnten nicht eindeutig vergeben werden.';
 END IF;
+END IF;
 
--- scope definieren: tmp_fanf_updatelist
+DROP TEMPORARY TABLE IF EXISTS tmp_fanf_import_files;
+CREATE TEMPORARY TABLE tmp_fanf_import_files (
+    filename VARCHAR(255) NOT NULL
+  , filedate DATETIME NOT NULL
+  , PRIMARY KEY (filedate, filename)
+);
 
-DROP TEMPORARY TABLE IF EXISTS tmp_fanf_updatelist
-;
+IF v_has_import = 1 THEN
+    INSERT INTO tmp_fanf_import_files (filename, filedate)
+    SELECT DISTINCT filename, filedate
+      FROM tbl_import_fanf_pdf;
+ELSE
+    INSERT INTO tmp_fanf_import_files (filename, filedate)
+    SELECT DISTINCT filename, filedate
+      FROM tbl_uebertrag_fanf_pdf;
+END IF;
 
+-- Reject collisions against the existing archive before replacing any rows.
+IF EXISTS (
+    SELECT filedate
+      FROM (
+          SELECT DISTINCT a.filename, a.filedate
+            FROM tbl_uebertrag_fanf_pdf a
+           WHERE NOT EXISTS (
+               SELECT 1
+                 FROM tmp_fanf_import_files i
+                WHERE i.filename = a.filename
+                  AND i.filedate = a.filedate
+           )
+          UNION
+          SELECT filename, filedate
+            FROM tmp_fanf_import_files
+      ) archive_files
+     GROUP BY filedate
+    HAVING COUNT(*) > 1
+) THEN
+    SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'FANF PDF: Datei-Zeitstempel konnten nicht eindeutig vergeben werden.';
+END IF;
+
+IF v_has_import = 1 THEN
+    DELETE a
+      FROM tbl_uebertrag_fanf_pdf a
+      JOIN tmp_fanf_import_files i
+        ON i.filedate = a.filedate
+       AND i.filename = a.filename;
+
+    INSERT INTO tbl_uebertrag_fanf_pdf (
+        filename
+      , filedate
+      , pdf_line
+      , pdf_value
+      , source_sequence
+    )
+    SELECT i.filename
+         , i.filedate
+         , i.pdf_line
+         , i.pdf_value
+         , i.fanf_pdf_import_id
+      FROM tbl_import_fanf_pdf i
+      JOIN tmp_fanf_import_files f
+        ON f.filename = i.filename
+       AND f.filedate = i.filedate
+     ORDER BY i.fanf_pdf_import_id;
+END IF;
+
+-- scope definieren: tmp_fanf_updatelist. Without staging, replay all archived
+-- files; after an import, process only the files just copied into the archive.
+DROP TEMPORARY TABLE IF EXISTS tmp_fanf_updatelist;
 CREATE TEMPORARY TABLE tmp_fanf_updatelist (
     filedate DATETIME
   , filename VARCHAR(255)
   , mindate DATE
   , maxdate DATE
   , PRIMARY KEY (filedate)
-)
-;
+);
 
-INSERT INTO tmp_fanf_updatelist (filedate, filename)
-SELECT DISTINCT filedate, filename
-  FROM tbl_import_fanf_pdf;
+IF v_has_import = 1 THEN
+    INSERT INTO tmp_fanf_updatelist (filedate, filename)
+    SELECT filedate, filename
+      FROM tmp_fanf_import_files;
+ELSE
+    INSERT INTO tmp_fanf_updatelist (filedate, filename)
+    SELECT DISTINCT filedate, filename
+      FROM tbl_uebertrag_fanf_pdf;
+END IF;
 
 -- Ein einmaliger PDF-Fehler: Im WA-Abschnitt ist Staplerfahrer falsch
 -- verknuepft. Nur die erste solche Zeile nach Warenausgang wird normalisiert.
 DROP TEMPORARY TABLE IF EXISTS tmp_fanf_pdf_normalized;
 CREATE TEMPORARY TABLE tmp_fanf_pdf_normalized AS
-SELECT r.fanf_pdf_import_id
+SELECT r.fanf_pdf_archive_id
      , r.filename
      , r.filedate
-     , CASE WHEN wa.fanf_pdf_import_id IS NOT NULL
+     , CASE WHEN wa.fanf_pdf_archive_id IS NOT NULL
             THEN 'LBH Teamleiter / Koordinator'
             ELSE r.pdf_line
        END AS pdf_line
-     , CASE WHEN wa.fanf_pdf_import_id IS NOT NULL THEN '0'
+     , CASE WHEN wa.fanf_pdf_archive_id IS NOT NULL THEN '0'
             ELSE r.pdf_value
        END AS pdf_value
-  FROM tbl_import_fanf_pdf r
+  FROM tbl_uebertrag_fanf_pdf r
+  JOIN tmp_fanf_updatelist u
+    ON u.filedate = r.filedate
+   AND u.filename = r.filename
   LEFT JOIN (
       SELECT candidate.filename
            , candidate.filedate
-           , MIN(candidate.fanf_pdf_import_id) AS fanf_pdf_import_id
-        FROM tbl_import_fanf_pdf candidate
+           , MIN(candidate.fanf_pdf_archive_id) AS fanf_pdf_archive_id
+        FROM tbl_uebertrag_fanf_pdf candidate
         JOIN (
             SELECT filename
                  , filedate
-                 , MAX(fanf_pdf_import_id) AS section_id
-              FROM tbl_import_fanf_pdf
+                 , MAX(source_sequence) AS section_id
+              FROM tbl_uebertrag_fanf_pdf
              WHERE pdf_line = 'Warenausgang:'
+               AND source_sequence IS NOT NULL
              GROUP BY filename, filedate
         ) wa_section
           ON wa_section.filename = candidate.filename
          AND wa_section.filedate = candidate.filedate
-         AND candidate.fanf_pdf_import_id > wa_section.section_id
+         AND candidate.source_sequence > wa_section.section_id
        WHERE candidate.pdf_line = 'Staplerfahrer'
+         AND candidate.source_sequence IS NOT NULL
        GROUP BY candidate.filename, candidate.filedate
   ) wa
     ON wa.filename = r.filename
    AND wa.filedate = r.filedate
-   AND wa.fanf_pdf_import_id = r.fanf_pdf_import_id;
+   AND wa.fanf_pdf_archive_id = r.fanf_pdf_archive_id;
 
 -- Die neue Profilstruktur liefert Metadaten und Werte in getrennten Spalten.
 -- Fehlende oder widerspruechliche Metadaten muessen den Import abbrechen.
 IF EXISTS (
     SELECT filename, filedate
-      FROM tbl_import_fanf_pdf
+      FROM tmp_fanf_pdf_normalized
      GROUP BY filename, filedate
     HAVING COUNT(DISTINCT CASE
                WHEN pdf_line = 'Forcast-Start'
@@ -135,7 +217,7 @@ END IF;
 
 IF EXISTS (
     SELECT 1
-      FROM tbl_import_fanf_pdf
+      FROM tmp_fanf_pdf_normalized
      WHERE pdf_line = 'Forcast-Start'
        AND (
            TRIM(pdf_value) NOT REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
@@ -143,7 +225,7 @@ IF EXISTS (
        )
 ) OR EXISTS (
     SELECT 1
-      FROM tbl_import_fanf_pdf
+      FROM tmp_fanf_pdf_normalized
      WHERE pdf_line = 'Forecast-Ende'
        AND (
            TRIM(pdf_value) NOT REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
@@ -156,7 +238,7 @@ END IF;
 
 IF EXISTS (
     SELECT 1
-      FROM tbl_import_fanf_pdf
+      FROM tmp_fanf_pdf_normalized
      WHERE pdf_line = 'Schicht'
        AND TRIM(pdf_value) NOT IN ('Nachtschicht', 'Frühschicht', 'Spätschicht')
 ) THEN
@@ -179,7 +261,7 @@ END IF;
 
 IF EXISTS (
     SELECT filename, filedate
-      FROM tbl_import_fanf_pdf
+      FROM tmp_fanf_pdf_normalized
      GROUP BY filename, filedate
     HAVING MAX(CASE WHEN pdf_line = 'Forcast-Start'
                     THEN STR_TO_DATE(TRIM(pdf_value), '%Y-%m-%d') END)
@@ -217,30 +299,22 @@ END IF;
 
 ############################################################
 ## FANF PDF
-## tbl_import_fanf_pdf -> tbl_uebertrag_fanf_pdf_parsed
+## Roharchiv -> temporaere normalisierte Funktionstabelle
 ############################################################
 
--- Raw-Archiv fuer die importierten Dateien idempotent ersetzen.
-DELETE a
-  FROM tbl_uebertrag_fanf_pdf a
-  JOIN tmp_fanf_updatelist u
-    ON u.filedate = a.filedate
-   AND u.filename = a.filename;
+DROP TEMPORARY TABLE IF EXISTS tmp_fanf_pdf_parsed;
+CREATE TEMPORARY TABLE tmp_fanf_pdf_parsed (
+    filename VARCHAR(255) NOT NULL
+  , filedate DATETIME NOT NULL
+  , start_date DATE NOT NULL
+  , end_date DATE NOT NULL
+  , schicht VARCHAR(50) NOT NULL
+  , funktion VARCHAR(255) NOT NULL
+  , beauftragung INT(11) NOT NULL
+  , PRIMARY KEY (filedate, funktion)
+);
 
-INSERT INTO tbl_uebertrag_fanf_pdf (
-    filename
-  , filedate
-  , pdf_line
-  , pdf_value
-)
-SELECT filename
-     , filedate
-     , pdf_line
-     , pdf_value
-  FROM tbl_import_fanf_pdf;
-
--- parsed materialisieren
-REPLACE INTO tbl_uebertrag_fanf_pdf_parsed (
+INSERT INTO tmp_fanf_pdf_parsed (
     filename
   , filedate
   , start_date
@@ -263,9 +337,6 @@ WITH source_rows AS (
          , MAX(CASE WHEN r.pdf_line = 'Schicht'
                     THEN NULLIF(TRIM(r.pdf_value), '') END) AS schicht
       FROM source_rows r
-      JOIN tmp_fanf_updatelist u
-        ON u.filedate = r.filedate
-       AND u.filename = r.filename
      GROUP BY r.filename, r.filedate
 ), function_values AS (
     SELECT r.filename
@@ -273,9 +344,6 @@ WITH source_rows AS (
          , f.funktion
          , MAX(CAST(TRIM(r.pdf_value) AS UNSIGNED)) AS beauftragung
       FROM source_rows r
-      JOIN tmp_fanf_updatelist u
-        ON u.filedate = r.filedate
-       AND u.filename = r.filename
       JOIN tbl_stamm_funktionen f
         ON f.funktion = r.pdf_line
      WHERE NULLIF(TRIM(r.pdf_value), '') REGEXP '^[0-9]+$'
@@ -304,7 +372,7 @@ JOIN (
 	SELECT filedate
 	     , MIN(start_date) AS mindate
 	     , MAX(end_date) AS maxdate
-	  FROM tbl_uebertrag_fanf_pdf_parsed
+	  FROM tmp_fanf_pdf_parsed
 	 WHERE filedate IN (
 		SELECT filedate
 		  FROM tmp_fanf_updatelist
@@ -319,7 +387,7 @@ SET u.mindate = p.mindate
 
 ############################################################
 ## FANF FUNKTION
-## tbl_uebertrag_fanf_pdf_parsed -> tbl_uebertrag_fanf_funktion
+## Roharchiv -> tbl_uebertrag_fanf_funktion
 ############################################################
 
 REPLACE INTO tbl_uebertrag_fanf_funktion (
@@ -347,10 +415,9 @@ WITH schichten AS (
 	     , d.datum
 	     , p.beauftragung
 	     , p.filedate
-	     , p.last_insert_update
 	     , ROW_NUMBER() OVER (PARTITION BY p.funktion, p.schicht, d.datum ORDER BY p.filedate DESC) rn
 
-	  FROM tbl_uebertrag_fanf_pdf_parsed p
+	  FROM tmp_fanf_pdf_parsed p
 
 	  JOIN tmp_fanf_updatelist u ON u.filedate = p.filedate
 	  
@@ -363,7 +430,7 @@ SELECT f.datum AS datum
      , f2.tätigkeit
      , f2.funktion
      , f.beauftragung
-     , IFNULL(f.filedate, f.last_insert_update) AS filedate
+     , f.filedate AS filedate
 
   FROM base f
 
@@ -377,7 +444,7 @@ SELECT f.datum AS datum
 
  WHERE rn = 1
    AND (    existing.filedate IS NULL 
-         OR IFNULL(f.filedate, f.last_insert_update) > existing.filedate
+         OR f.filedate > existing.filedate
        )
    AND f.datum IS NOT null
 ;
@@ -476,14 +543,17 @@ SELECT f.datum
 ## CLEANUP
 ############################################################
 
- DELETE i FROM tbl_import_fanf_pdf i
- JOIN tmp_fanf_updatelist u ON i.filedate = u.filedate
- ;
+IF v_has_import = 1 THEN
+    DELETE i
+      FROM tbl_import_fanf_pdf i
+      JOIN tmp_fanf_import_files f
+        ON f.filedate = i.filedate
+       AND f.filename = i.filename;
+END IF;
 
-DROP TEMPORARY TABLE IF EXISTS tmp_fanf_updatelist
- ;
-
-DROP TEMPORARY TABLE IF EXISTS tmp_fanf_pdf_normalized
- ;
+DROP TEMPORARY TABLE IF EXISTS tmp_fanf_updatelist;
+DROP TEMPORARY TABLE IF EXISTS tmp_fanf_import_files;
+DROP TEMPORARY TABLE IF EXISTS tmp_fanf_pdf_parsed;
+DROP TEMPORARY TABLE IF EXISTS tmp_fanf_pdf_normalized;
 
 END//

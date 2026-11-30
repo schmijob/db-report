@@ -11,15 +11,22 @@ left text label and `pdf_value` is the separately extracted right-hand value.
 Repeated labels are valid, so both staging and raw archive tables use generated
 row IDs instead of unique keys on the text.
 
-`tbl_uebertrag_fanf_pdf` archives every extracted row for each imported file,
-including repeated labels. `tbl_uebertrag_fanf_pdf_parsed` stores one row per
-file and function. The procedure takes numeric assignments from `pdf_value`
-and matches `pdf_line` directly to `tbl_stamm_funktionen.funktion`. It
-deduplicates identical rows for parsing and rejects unknown numeric labels,
-conflicting values, and missing forecast metadata.
+`tbl_uebertrag_fanf_pdf` is the sole persistent PDF archive. It stores each
+extracted label and value, including repeated labels. `source_sequence` keeps
+the Python parser's row order for new files. The procedure derives its
+per-function rows in a temporary table from this archive; calling it with an
+empty staging table replays the archived files. The former persistent
+`tbl_uebertrag_fanf_pdf_parsed` table is removed. Since the old raw archive had
+labels without values, the migration adds canonical replay rows from the old
+parsed table before dropping it; this preserves historic function values and
+forecast metadata without depending on the translation table.
+
+Rows with values match their label directly to `tbl_stamm_funktionen.funktion`.
+Identical rows are deduplicated for normalization, and unknown numeric labels,
+conflicting values, and missing forecast metadata are rejected. The procedure
+does not consult the legacy translation table.
 
 One known PDF error is handled narrowly during normalization: the first
 `Staplerfahrer` row after the `Warenausgang:` section marker becomes the
 existing `LBH Teamleiter / Koordinator` function with value `0`. Other
-`Staplerfahrer` rows remain unchanged. `tbl_stamm_fanf_pdf_translate` is no
-longer part of this pipeline.
+`Staplerfahrer` rows remain unchanged.
