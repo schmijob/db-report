@@ -1,5 +1,31 @@
 """Formula-backed XY boxplots with a selectable Top-10 point series."""
 
+def group_top_labels(workbook, dashboard, chart):
+    """Combine rank labels at the same case count within five days of a neighbour."""
+    helper=workbook.Worksheets('Diagrammdaten')
+    helper.Range('R1:AA1').Value=(('Rang','Faelle','Tage','Sortierung','Gruppe',
+                                 'Rang_sortiert','Faelle_sortiert','Tage_sortiert',
+                                 'Gruppe_sortiert','Beschriftung'),)
+    rows=[]
+    for row in range(2,12):
+        source=row+11
+        cluster=(f'=IF(ISNUMBER(X{row}),1,0)' if row==2 else
+                 f'=IF(NOT(ISNUMBER(X{row})),0,IF(AND(X{row}=X{row-1},Y{row}-Y{row-1}<=5),Z{row-1},Z{row-1}+1))')
+        rows.append((f'=Dashboard!A{source}',f'=Dashboard!D{source}',f'=Dashboard!E{source}',
+                     f'=IF(ISNUMBER(S{row}),S{row}*1000000+T{row}*100+R{row},1E15+R{row})',
+                     f'=IF(ISNUMBER(S{row}),INDEX($Z$2:$Z$11,MATCH(R{row},$W$2:$W$11,0)),0)',
+                     f'=INDEX($R$2:$R$11,MATCH(SMALL($U$2:$U$11,{row-1}),$U$2:$U$11,0))',
+                     f'=INDEX($S$2:$S$11,MATCH(W{row},$R$2:$R$11,0))',
+                     f'=INDEX($T$2:$T$11,MATCH(W{row},$R$2:$R$11,0))',cluster,
+                     f'=IF(AND(ISNUMBER(S{row}),R{row}=AGGREGATE(15,6,$R$2:$R$11/($V$2:$V$11=V{row}),1)),TEXTJOIN(", ",TRUE,IF($V$2:$V$11=V{row},$R$2:$R$11,"")),"")'))
+    helper.Range('R2:AA11').Formula2=tuple(rows)
+    workbook.Application.CalculateFull()
+    top=chart.SeriesCollection(4)
+    top.ApplyDataLabels()
+    for i in range(1,11):
+        top.Points(i).DataLabel.Formula=f'=Diagrammdaten!$AA${i+1}'
+        top.Points(i).DataLabel.Font.Size=8
+
 def add_case_boxplot(workbook, dashboard, chart=None):
     try:
         helper = workbook.Worksheets('Diagrammdaten')
@@ -65,10 +91,6 @@ def add_case_boxplot(workbook, dashboard, chart=None):
     top.XValues='=Dashboard!$D$13:$D$22';top.Values='=Dashboard!$E$13:$E$22'
     top.MarkerStyle=8;top.MarkerSize=7;top.Format.Line.Visible=0
     top.MarkerForegroundColor=0x238BED;top.MarkerBackgroundColor=0x238BED
-    top.ApplyDataLabels()
-    for i in range(1,11):
-        top.Points(i).DataLabel.Formula=f'=Dashboard!$A${i+12}'
-        top.Points(i).DataLabel.Font.Size=8
     chart.HasTitle=True;chart.ChartTitle.Text='Krankheitsfälle × Krankentage – Boxplot'
     chart.ChartTitle.Font.Size=12
     chart.Axes(1).HasTitle=True;chart.Axes(1).AxisTitle.Text='Krankheitsfälle'
@@ -77,6 +99,7 @@ def add_case_boxplot(workbook, dashboard, chart=None):
     chart.Axes(1).MaximumScaleIsAuto=True;chart.Axes(2).MaximumScaleIsAuto=True
     chart.Axes(1).MajorUnit=2;chart.Axes(1).TickLabels.NumberFormat='0'
     chart.HasLegend=True;chart.Legend.Position=-4107;chart.Legend.Font.Size=8
+    group_top_labels(workbook, dashboard, chart)
     dashboard.Activate()
     helper.Visible=0
     return chart

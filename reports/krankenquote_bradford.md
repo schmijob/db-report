@@ -46,6 +46,9 @@ bleiben Teil der vollständigen Liste und der Gesamtkennzahlen im Berichtsfenste
 Der Boxplot zeigt je Fallzahl Q1 bis Q3, den Median und Minimum/Maximum als
 Whisker; orange Punkte markieren die ausgewählten Top 10. Hilfsformeln und
 Diagramm aktualisieren sich mit der Abfrage und der Sortierauswahl.
+Top-10-Punkte mit gleicher Fallzahl und höchstens fünf Krankentagen Abstand
+zum nächsten Punkt erhalten eine gemeinsame Rangbeschriftung, etwa `1, 2`.
+Die Punkte und ihre Werte bleiben dabei erhalten.
 
 Die synthetischen SQL-Prüffälle laufen lesend über das konfigurierte
 db-workbench-PROD-Profil, ohne Datenbankobjekte oder Produktionsdaten zu verwenden:
