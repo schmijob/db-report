@@ -34,6 +34,13 @@ Dashboard, vollständige Mitarbeiterliste und Bedienhinweise. Aktualisierung in
 Excel über **Daten > Alle aktualisieren**.
 Arbeitsmappe und Produktionsausgaben gehören nicht ins Git-Repository.
 
+Die Top 10 enthalten ausschließlich am Serverdatum aktuell Beschäftigte
+(`CURDATE() BETWEEN beginn AND ende`), bei allen drei Sortierungen. Ausgeschiedene
+bleiben Teil der vollständigen Liste und der Gesamtkennzahlen im Berichtsfenster.
+Der Boxplot zeigt je Fallzahl Q1 bis Q3, den Median und Minimum/Maximum als
+Whisker; orange Punkte markieren die ausgewählten Top 10. Hilfsformeln und
+Diagramm aktualisieren sich mit der Abfrage und der Sortierauswahl.
+
 Die synthetischen SQL-Prüffälle laufen lesend über das konfigurierte
 db-workbench-PROD-Profil, ohne Datenbankobjekte oder Produktionsdaten zu verwenden:
 

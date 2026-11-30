@@ -95,9 +95,9 @@ ergebnis AS (
            POW(k.faelle_historie + k.faelle_ersatz, 2) * k.krankentage AS bradfordfaktor
     FROM kennzahlen k
 )
-SELECT ROW_NUMBER() OVER (ORDER BY e.krankheitsfaelle DESC, e.krankentage DESC, e.persnr) AS rang_faelle,
-       ROW_NUMBER() OVER (ORDER BY e.bradfordfaktor DESC, e.krankheitsfaelle DESC, e.persnr) AS rang_bradford,
-       ROW_NUMBER() OVER (ORDER BY e.krankentage DESC, e.krankheitsfaelle DESC, e.persnr) AS rang_tage,
+SELECT CASE WHEN CURDATE() BETWEEN p.beginn AND p.ende THEN ROW_NUMBER() OVER (PARTITION BY (CURDATE() BETWEEN p.beginn AND p.ende) ORDER BY e.krankheitsfaelle DESC, e.krankentage DESC, e.persnr) END AS rang_faelle,
+       CASE WHEN CURDATE() BETWEEN p.beginn AND p.ende THEN ROW_NUMBER() OVER (PARTITION BY (CURDATE() BETWEEN p.beginn AND p.ende) ORDER BY e.bradfordfaktor DESC, e.krankheitsfaelle DESC, e.persnr) END AS rang_bradford,
+       CASE WHEN CURDATE() BETWEEN p.beginn AND p.ende THEN ROW_NUMBER() OVER (PARTITION BY (CURDATE() BETWEEN p.beginn AND p.ende) ORDER BY e.krankentage DESC, e.krankheitsfaelle DESC, e.persnr) END AS rang_tage,
        e.persnr, LEFT(SHA2(p.`name`, 256), 12) AS `name`,
        e.krankheitsfaelle, e.krankentage, e.solltage,
        e.krankentage / NULLIF(e.solltage,0) AS krankenquote,
@@ -108,4 +108,4 @@ SELECT ROW_NUMBER() OVER (ORDER BY e.krankheitsfaelle DESC, e.krankentage DESC, 
 FROM ergebnis e
 JOIN vp_personal_u p ON p.persnr = e.persnr
 CROSS JOIN parameter z
-ORDER BY rang_faelle;
+ORDER BY rang_faelle IS NULL, rang_faelle, e.krankheitsfaelle DESC, e.krankentage DESC, e.persnr;

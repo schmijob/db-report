@@ -12,6 +12,7 @@ import struct
 import zipfile
 import xml.etree.ElementTree as ET
 import win32com.client
+from dashboard_boxplot import add_case_boxplot
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -142,7 +143,7 @@ def build(template, output):
         dash.Range('H13:H22').NumberFormatLocal=integer_format
         dash.Range('B13:B22').NumberFormat='@'
         dash.Range('B24:H25').Merge()
-        dash.Range('B24').Value='Top 10 nach Auswahl · Gleichstände: zweites Merkmal, dann PersNr.'
+        dash.Range('B24').Value='Top 10 aktuell beschäftigte Mitarbeiter · Sortierung nach Auswahl.'
         dash.Range('B24').WrapText=True; dash.Range('B24').Font.Color=muted; dash.Range('B24').Font.Size=10
         band('J9:O9','ZUSAMMENHANG')
         dash.Range('J10:M10').Merge(); dash.Range('J10').Value='Pearson r (alle MA):'
@@ -155,28 +156,7 @@ def build(template, output):
         dash.Range('J17:O22').Merge()
         dash.Range('J17').Formula='="Fallzählung heuristisch aus Änderungsprotokoll. "&SUM(tblKrank[faelle_ersatz])&" Fälle aus zusammenhängenden Krankentagen ohne passende Historie. Wochenenden / Feiertage unterbrechen diese nicht."'
         dash.Range('J17').WrapText=True; dash.Range('J17').Font.Size=10; dash.Range('J17').Font.Color=muted
-        # Workbook names grow with the query table on subsequent refreshes.
-        for name,field in [('FallX','krankheitsfaelle'),('TageY','krankentage')]:
-            workbook.Names.Add(Name=name,RefersTo='=tblKrank['+field+']')
-        scatter=dash.ChartObjects().Add(dash.Range('A27').Left,dash.Range('A27').Top,dash.Range('A27:H27').Width,230).Chart
-        scatter.ChartType=-4169
-        series=scatter.SeriesCollection().NewSeries(); series.Name='Alle Mitarbeiter'
-        series.XValues='=\''+workbook.Name+'\'!FallX'; series.Values='=\''+workbook.Name+'\'!TageY'
-        series.MarkerStyle=8; series.MarkerSize=6
-        series.Format.Line.Visible=0; series.MarkerForegroundColor=teal; series.MarkerBackgroundColor=teal
-        top=scatter.SeriesCollection().NewSeries(); top.Name='Top 10 (Rang)'
-        top.XValues="=Dashboard!$D$13:$D$22"; top.Values="=Dashboard!$E$13:$E$22"
-        top.MarkerStyle=8; top.MarkerSize=9; top.Format.Line.Visible=0
-        top.MarkerForegroundColor=color('ED8B23'); top.MarkerBackgroundColor=color('ED8B23')
-        top.ApplyDataLabels()
-        for i in range(1,11):
-            top.Points(i).DataLabel.Formula=f'=Dashboard!$A${i+12}'
-            top.Points(i).DataLabel.Font.Size=8
-        scatter.HasTitle=True; scatter.ChartTitle.Text='Krankheitsfälle × Krankentage'
-        scatter.Axes(1).HasTitle=True; scatter.Axes(1).AxisTitle.Text='Krankheitsfälle'
-        scatter.Axes(2).HasTitle=True; scatter.Axes(2).AxisTitle.Text='Krankentage (Arbeitstage)'
-        scatter.Axes(1).MinimumScale=0; scatter.Axes(2).MinimumScale=0
-        scatter.Legend.Position=-4107
+        add_case_boxplot(workbook, dash)
         bars=dash.ChartObjects().Add(dash.Range('J27').Left,dash.Range('J27').Top,dash.Range('J27:O27').Width,230).Chart
         bars.ChartType=57
         bs=bars.SeriesCollection().NewSeries(); bs.Name='Bradfordfaktor'
@@ -205,8 +185,8 @@ def build(template, output):
             ('Ohne Historie','Ein zusammenhängender Lauf nicht zugeordneter Krankentage = ein Ersatzfall. Wochenenden/Feiertage überbrücken; gesunde oder ungebuchte Solltage unterbrechen.'),
             ('Fensterrand','Fälle mit mindestens einem Krankentag im Fenster zählen einmal; nur Krankentage im Fenster gehen in Bradford ein.'),
             ('Bradfordfaktor','S² × D. S = Fallzahl inklusive Ersatzfälle, D = Krankentage an Solltagen. Beschreibende Kennzahl ohne Bewertungsschwellen.'),
-            ('Sortierung','Dashboard-Auswahl nach Fällen, Tagen oder Bradford; vollständige Liste im Blatt Mitarbeiter filter- und sortierbar.'),
-            ('Korrelation','Streudiagramm mit allen MA, ausgewählte Top 10 orange mit Rang aus der Tabelle. Pearson r über alle MA einschließlich Nullwerte; keine Kausalaussage.'),
+            ('Sortierung','Top 10 nur aktuell Beschäftigte (beginn <= CURDATE() <= ende), sortierbar nach Fällen, Tagen oder Bradford. Vollständige Liste und Gesamtkennzahlen einschließlich ausgeschiedener MA im Berichtsfenster.'),
+            ('Boxplot','Je Fallzahl eine Box von Q1 bis Q3, Linie = Median, Whisker = Minimum bis Maximum der Krankentage. Verteilung über alle MA im Berichtsfenster; aktuell beschäftigte Top 10 orange mit Rang aus der Tabelle. Pearson r über alle MA; keine Kausalaussage.'),
             ('Aktualisierung','Daten > Alle aktualisieren. Dieselbe ODBC-Quelle und derselbe Treiber wie in Vorlage.xlsx; Zugang über lokal eingerichtete Excel-Anmeldedaten.'),
             ('Datenabdeckung','tage_ohne_buchung wird zur Plausibilisierung mitgeliefert; fehlende Buchungen senken den Solltage-Nenner nicht.'),
             ('Technik','Read-only CTE, keine Installation auf PROD. SQL-Quelle: reports/krankenquote_bradford.sql. Query Krankenquote lädt in tblKrank.'),

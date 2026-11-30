@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def fixture_query():
     sql = (ROOT / 'reports/krankenquote_bradford.sql').read_text(encoding='utf-8')
-    sql = sql[sql.index('WITH'):sql.rindex('SELECT ROW_NUMBER()')]
+    sql = sql[sql.index('WITH'):sql.rindex('SELECT CASE WHEN CURDATE() BETWEEN')]
     for source in ('vp_personal_u', 'vp_buchungen', 'tbl_datum',
                    'tbl_uebertrag_aenderungen_fehlzeiten', 'tbl_abwesenheitsgrund'):
         sql = sql.replace(source, 'f_' + source)
