@@ -42,7 +42,7 @@ def build(template, output):
     connection = connection_from_template(template)
     sql = (ROOT / 'reports/krankenquote_bradford.sql').read_text(encoding='utf-8')
     formula = ('let\n Quelle = Odbc.Query(' + m_string(connection) + ', ' + m_string(sql)
-               + ', [CommandTimeout=#duration(0,0,15,0)]),\n'
+               + '),\n'
                ' Typen = Table.TransformColumnTypes(Quelle, {{"persnr", type text}, '
                '{"zeitraum_von", type date}, {"zeitraum_bis", type date}, {"stand", type date}})\nin Typen')
     output = Path(output).resolve()
