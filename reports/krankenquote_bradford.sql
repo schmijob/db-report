@@ -24,23 +24,36 @@ tage AS (
     FROM soll s LEFT JOIN vp_buchungen b ON b.persnr = s.persnr AND b.datum = s.datum
     GROUP BY s.persnr, s.datum, s.tag_nr
 ),
--- Alle Fehlzeit-Codes vor der Rangbildung behalten: Urlaub und Storno
--- koennen eine fruehere Krankmeldung auf denselben Tagen ersetzen.
+-- Revisionen je gemeldetem Zeitraum aufloesen; ein Storno betrifft nur
+-- denselben Code und Zeitraum, nicht jede andere Meldung an diesen Tagen.
+historie_revisionen AS (
+    SELECT f.*,
+           ROW_NUMBER() OVER (
+               PARTITION BY f.persnr, f.feld, f.wert, f.gueltig_von, f.gueltig_bis
+               ORDER BY f.aenderungsdatum DESC,
+                        (f.beschreibung LIKE '(Gelöscht)%') DESC,
+                        f.filedate DESC, f.beschreibung
+           ) AS revision_nr
+    FROM tbl_uebertrag_aenderungen_fehlzeiten f
+    JOIN personal p ON p.persnr = f.persnr
+    CROSS JOIN parameter z
+    WHERE f.feld = 'Fehlzeit' AND f.gueltig_bis >= z.von AND f.gueltig_von < z.bis_exklusiv
+      AND EXISTS (SELECT 1 FROM tbl_abwesenheitsgrund a
+                  WHERE a.kuerzel = f.wert AND a.feld = f.feld)
+),
 historie AS (
     SELECT f.persnr, t.datum, f.gueltig_von, f.gueltig_bis,
            f.wert, f.beschreibung, f.aenderungsdatum,
            ROW_NUMBER() OVER (
                PARTITION BY f.persnr, t.datum
                ORDER BY f.aenderungsdatum DESC,
-                        (f.beschreibung LIKE '(Gelöscht)%') DESC,
                         f.filedate DESC, f.gueltig_von DESC, f.gueltig_bis DESC,
                         f.wert, f.beschreibung
            ) AS rn
-    FROM tbl_uebertrag_aenderungen_fehlzeiten f
+    FROM historie_revisionen f
     JOIN tage t ON t.persnr = f.persnr AND t.krank = 1
         AND t.datum BETWEEN f.gueltig_von AND f.gueltig_bis
-    CROSS JOIN parameter z
-    WHERE f.feld = 'Fehlzeit' AND f.gueltig_bis >= z.von AND f.gueltig_von < z.bis_exklusiv
+    WHERE f.revision_nr = 1 AND f.beschreibung NOT LIKE '(Gelöscht)%'
 ),
 -- Nur nach Korrekturen verbliebene, als Krankheit klassifizierte Tage.
 gueltig AS (

@@ -154,7 +154,7 @@ def build(template, output):
         dash.Range('J12').Value='Bradford = Fälle² × Krankentage\nQuote = Krankentage / Solltage\nGesamtquote ist nach Solltagen gewichtet.'
         dash.Range('J12').WrapText=True; dash.Range('J12').Font.Color=navy
         dash.Range('J17:O22').Merge()
-        dash.Range('J17').Formula='="Fallzählung heuristisch aus Änderungsprotokoll. "&SUM(tblKrank[faelle_ersatz])&" Fälle aus zusammenhängenden Krankentagen ohne passende Historie. Wochenenden / Feiertage unterbrechen diese nicht."'
+        dash.Range('J17').Formula='="Fallzählung heuristisch aus Änderungsprotokoll. "&SUM(tblKrank[faelle_ersatz])&" Fälle aus zusammenhängenden Krankentagen ohne eindeutige Zuordnung. Wochenenden / Feiertage unterbrechen diese nicht."'
         dash.Range('J17').WrapText=True; dash.Range('J17').Font.Size=10; dash.Range('J17').Font.Color=muted
         add_case_boxplot(workbook, dash)
         bars=dash.ChartObjects().Add(dash.Range('J27').Left,dash.Range('J27').Top,dash.Range('J27:O27').Width,230).Chart
@@ -181,8 +181,8 @@ def build(template, output):
             ('Grundgesamtheit','Aktueller Personalstamm vp_personal_u; eg <> ZAK. Auch ausgeschiedene MA mit Beschäftigung im Fenster.'),
             ('Solltage','tbl_datum.arbeitstag = 1 innerhalb beginn / ende und Berichtszeitraum. Keine Teilzeitgewichtung; aktuelle Stammdaten.'),
             ('Krankentage',"vp_buchungen.anwesenheit IN ('Lfz','KG'); pro PersNr und Solltag maximal ein Tag, auch bei mehreren Schichten."),
-            ('Krankheitsfälle','Heuristik: neueste Fehlzeit-Änderung je Krankentag; Löschungen und andere Codes überschreiben ältere Meldungen. Überlappende verbliebene Gültigkeitszeiträume zusammenfassen; angrenzende eigenständige Zeiträume getrennt zählen.'),
-            ('Ohne Historie','Ein zusammenhängender Lauf nicht zugeordneter Krankentage = ein Ersatzfall. Wochenenden/Feiertage überbrücken; gesunde oder ungebuchte Solltage unterbrechen.'),
+            ('Krankheitsfälle','Heuristik: Änderungen und Löschungen zuerst je Fehlzeitcode und Gültigkeitszeitraum auflösen; danach neueste verbliebene Fehlzeit je Krankentag verwenden. Nur bekannte Fehlzeitcodes berücksichtigen. Überlappende verbliebene Zeiträume zusammenfassen; angrenzende eigenständige Zeiträume getrennt zählen.'),
+            ('Ersatzfälle','Ein zusammenhängender Lauf nicht zugeordneter Krankentage = ein Ersatzfall. Auch bei vorhandenen, aber stornierten oder widersprüchlichen Protokollsätzen möglich. Wochenenden/Feiertage überbrücken; gesunde oder ungebuchte Solltage unterbrechen.'),
             ('Fensterrand','Fälle mit mindestens einem Krankentag im Fenster zählen einmal; nur Krankentage im Fenster gehen in Bradford ein.'),
             ('Bradfordfaktor','S² × D. S = Fallzahl inklusive Ersatzfälle, D = Krankentage an Solltagen. Beschreibende Kennzahl ohne Bewertungsschwellen.'),
             ('Sortierung','Top 10 nur aktuell Beschäftigte (beginn <= CURDATE() <= ende), sortierbar nach Fällen, Tagen oder Bradford. Vollständige Liste und Gesamtkennzahlen einschließlich ausgeschiedener MA im Berichtsfenster.'),

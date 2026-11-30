@@ -19,11 +19,12 @@ def fixture_query():
     def union(rows):
         return ' UNION ALL '.join('SELECT '+r for r in rows)
     people = union([f"{i} persnr, DATE('2026-11-02') beginn, DATE('2026-11-13') ende, 'EG' eg"
-                    for i in range(1,9)])
+                    for i in range(1,11)])
     calendar = union([f"DATE('2026-11-{d:02}') datum, {int(d not in (7,8))} arbeitstag"
                       for d in range(2,14)])
     sick = {1:[2,3,4,5,6,9,10], 2:[2,3,4,5], 3:[2,3,6],
-            4:[6,9], 5:[2,3], 6:[2,3], 7:[2,3,4,5], 8:[]}
+            4:[6,9], 5:[2,3], 6:[2,3], 7:[2,3,4,5], 8:[],
+            9:[2,3,4,5], 10:[2,3]}
     bookings = union([f"{i} persnr, DATE('2026-11-{d:02}') datum, '{'Lfz' if d in days else 'anw'}' anwesenheit"
                       for i,days in sick.items() for d in range(2,14) if d not in (7,8)]
                      + ["1, DATE('2026-11-02'), 'Lfz'"])
@@ -39,15 +40,17 @@ def fixture_query():
     change(5,2,3); change(5,2,3,2,deleted=True)  # deleted => fallback
     change(6,2,3); change(6,2,3,2,code='URL')  # replacement => fallback
     change(7,2,6); change(7,2,6,2,deleted=True); change(7,2,5,3) # shortening
+    change(9,2,6); change(9,2,5,2); change(9,2,6,3,deleted=True) # delete older overlapping period only
+    change(10,2,3); change(10,2,13,2,code='') # blank change must not erase sickness
     fixtures = ',\n'.join([
         f'f_vp_personal_u AS ({people})', f'f_tbl_datum AS ({calendar})',
         f'f_vp_buchungen AS ({bookings})',
         f'f_tbl_uebertrag_aenderungen_fehlzeiten AS ({union(changes)})',
-        "f_tbl_abwesenheitsgrund AS (SELECT 'Lfz' kuerzel, 'Fehlzeit' feld, 'Lfz' anwesenheit)"])
-    expected={1:(1,7,0),2:(2,4,0),3:(2,3,2),4:(1,2,1),5:(1,2,1),6:(1,2,1),7:(1,4,0),8:(0,0,0)}
+        "f_tbl_abwesenheitsgrund AS (SELECT 'Lfz' kuerzel, 'Fehlzeit' feld, 'Lfz' anwesenheit UNION ALL SELECT 'URL','Fehlzeit','Urlaub')"])
+    expected={1:(1,7,0),2:(2,4,0),3:(2,3,2),4:(1,2,1),5:(1,2,1),6:(1,2,1),7:(1,4,0),8:(0,0,0),9:(1,4,0),10:(1,2,0)}
     conditions=' OR '.join(f'(persnr={i} AND krankheitsfaelle={s} AND krankentage={d} AND faelle_ersatz={f} AND solltage=10 AND bradfordfaktor={s*s*d})'
                            for i,(s,d,f) in expected.items())
-    return sql.replace('WITH\n','WITH\n'+fixtures+',\n',1)+f"SELECT IF(COUNT(*)=8 AND SUM({conditions})=8,'PASS','FAIL') AS fixture_ergebnis FROM ergebnis"
+    return sql.replace('WITH\n','WITH\n'+fixtures+',\n',1)+f"SELECT IF(COUNT(*)=10 AND SUM({conditions})=10,'PASS','FAIL') AS fixture_ergebnis FROM ergebnis"
 
 if __name__ == '__main__':
     output=StringIO()

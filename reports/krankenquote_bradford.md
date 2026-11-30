@@ -13,14 +13,20 @@ Krankentage stammen aus `vp_buchungen.anwesenheit IN ('Lfz','KG')` und zählen j
 Person und Solltag einmal, unabhängig von der Zahl der Schichten.
 
 Die Fallzahl ist eine Heuristik aus `tbl_uebertrag_aenderungen_fehlzeiten`:
-Die neueste Fehlzeitänderung je Krankentag gewinnt, einschließlich Löschungen
-und anderer Fehlzeitcodes. Bei gleichem Änderungszeitpunkt gewinnt eine Löschung,
-danach entscheiden Importzeit und stabile Sortierfelder. Verbliebene überlappende
+Änderungen werden zuerst je Person, Fehlzeitcode und Gültigkeitszeitraum
+aufgelöst. Die neueste Revision entscheidet, ob dieser Zeitraum storniert ist;
+bei gleichem Änderungszeitpunkt hat eine Löschung Vorrang. Eine Löschung
+entfernt keine andere, weiterhin gültige Meldung für dieselben Tage. Wie in der
+Fehlzeiten-Pipeline werden nur Codes aus `tbl_abwesenheitsgrund` berücksichtigt;
+leere oder unbekannte Werte verdrängen keine gültigen Meldungen. Anschließend
+gewinnt je Krankentag die neueste verbliebene Fehlzeit. Verbliebene überlappende
 Gültigkeitszeiträume zählen gemeinsam; direkt angrenzende Zeiträume getrennt.
-Ohne passende Historie zählt ein zusammenhängender Lauf von Krankentagen als
+Ohne passende Zuordnung zählt ein zusammenhängender Lauf von Krankentagen als
 ein Fall. Wochenenden und Feiertage überbrücken diesen Lauf; ein Solltag ohne
 Krankbuchung unterbricht ihn. Fälle zählen bei mindestens einem Krankentag im
 Fenster; nur Krankentage im Fenster gehen in `Fälle² × Krankentage` ein.
+`tage_ohne_historie` zählt nicht zugeordnete Krankentage; Protokollsätze können
+dabei vorhanden, aber storniert oder widersprüchlich sein.
 
 Das Dashboard erzeugen (Excel Desktop und Python-Paket `pywin32` erforderlich):
 
@@ -50,4 +56,5 @@ python tools/test_krankenquote_bradford.py
 
 Die Fälle prüfen Überlappung, angrenzende Meldungen, fehlende Historie,
 Wochenendüberbrückung, Löschung, Ersatz durch Urlaub, Verkürzung sowie null
-Krankentage; außerdem Schichtdubletten und Bradford-Berechnung.
+Krankentage; außerdem Schichtdubletten und Bradford-Berechnung. Regressionen
+prüfen die Löschung eines älteren überlappenden Zeitraums und leere Änderungen.
