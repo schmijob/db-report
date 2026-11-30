@@ -1,6 +1,6 @@
 """Build the Excel dashboard using the template's ODBC source and placeholder names.
 
-Requires Excel Desktop and pywin32. No credentials or source names are read.
+Requires Excel Desktop and pywin32. Names are censored by SQL before import.
 Usage: python tools/build_krankenquote_dashboard.py --template PATH --output PATH
 """
 from pathlib import Path
@@ -77,7 +77,7 @@ def build(template, output):
         query.BackgroundQuery = False
         query.RefreshOnFileOpen = False
         query.RefreshStyle = 1
-        print('SQL wird ueber Power Query geladen (ohne Namen).', flush=True)
+        print('SQL wird ueber Power Query geladen (mit zensierten Namen).', flush=True)
         query.Refresh(False)
         print('Power Query geladen; Dashboard wird erstellt.', flush=True)
         table.TableStyle = 'TableStyleMedium2'
@@ -187,7 +187,7 @@ def build(template, output):
         bars.Axes(2).MinimumScale=0
         bars.Axes(2).TickLabels.NumberFormat='0'
         dash.Range('B45:O47').Merge()
-        dash.Range('B45').Value='Aktualisieren: Daten > Alle aktualisieren. Zeitraum: CURDATE() − 365 Tage bis gestern (DB-Serverdatum). Namenszuordnung bei Bedarf über PersNr ergänzen; Platzhalter werden bei jeder Abfrage neu geladen.'
+        dash.Range('B45').Value='Aktualisieren: Daten > Alle aktualisieren. Zeitraum: CURDATE() − 365 Tage bis gestern (DB-Serverdatum). Namen kommen zensiert aus vp_personal_u; Zensierung bei Bedarf im SQL-Ausdruck entfernen (siehe Hinweise).'
         dash.Range('B45').WrapText=True; dash.Range('B45').Font.Color=muted; dash.Range('B45').Font.Size=10
         data.Rows(1).Font.Bold=True; data.Columns.AutoFit()
         data.ListObjects('tblKrank').ListColumns('krankenquote').DataBodyRange.NumberFormatLocal=percent_format
@@ -208,7 +208,7 @@ def build(template, output):
             ('Sortierung','Dashboard-Auswahl nach Fällen, Tagen oder Bradford; vollständige Liste im Blatt Mitarbeiter filter- und sortierbar.'),
             ('Korrelation','Streudiagramm mit allen MA, ausgewählte Top 10 orange mit Rang aus der Tabelle. Pearson r über alle MA einschließlich Nullwerte; keine Kausalaussage.'),
             ('Aktualisierung','Daten > Alle aktualisieren. Dieselbe ODBC-Quelle und derselbe Treiber wie in Vorlage.xlsx; Zugang über lokal eingerichtete Excel-Anmeldedaten.'),
-            ('Namen','SQL liest keinen Namen. name_platzhalter enthält nur [Name ersetzen]. Dauerhafte Namenszuordnung über separate Tabelle und PersNr ergänzen.'),
+            ('Namen','name_platzhalter stammt aus vp_personal_u.name und wird bereits auf dem Server zensiert: LEFT(SHA2(p.`name`, 256), 12). Für echte Namen diesen Ausdruck durch p.`name` ersetzen; Alias name_platzhalter beibehalten, dann aktualisieren.'),
             ('Datenabdeckung','tage_ohne_buchung wird zur Plausibilisierung mitgeliefert; fehlende Buchungen senken den Solltage-Nenner nicht.'),
             ('Technik','Read-only CTE, keine Installation auf PROD. SQL-Quelle: reports/krankenquote_bradford.sql. Query Krankenquote lädt in tblKrank.'),
         ]

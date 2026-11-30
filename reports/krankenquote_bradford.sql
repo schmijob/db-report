@@ -1,5 +1,6 @@
 -- Letzte 365 abgeschlossene Tage relativ zum DB-Serverdatum.
--- Nur Platzhalter; keine Namensspalte aus den Quelldaten lesen.
+-- Name aus vp_personal_u bereits auf dem Server zensieren.
+-- Fuer echte Namen spaeter LEFT(SHA2(p.`name`, 256), 12) durch p.`name` ersetzen.
 -- Aktueller Personalstamm (eg, beginn, ende), keine historische EG-SCD.
 WITH
 parameter AS (
@@ -99,12 +100,14 @@ ergebnis AS (
 SELECT ROW_NUMBER() OVER (ORDER BY e.krankheitsfaelle DESC, e.krankentage DESC, e.persnr) AS rang_faelle,
        ROW_NUMBER() OVER (ORDER BY e.bradfordfaktor DESC, e.krankheitsfaelle DESC, e.persnr) AS rang_bradford,
        ROW_NUMBER() OVER (ORDER BY e.krankentage DESC, e.krankheitsfaelle DESC, e.persnr) AS rang_tage,
-       e.persnr, '[Name ersetzen]' AS name_platzhalter,
+       e.persnr, LEFT(SHA2(p.`name`, 256), 12) AS name_platzhalter,
        e.krankheitsfaelle, e.krankentage, e.solltage,
        e.krankentage / NULLIF(e.solltage,0) AS krankenquote,
        e.bradfordfaktor, e.faelle_historie, e.faelle_ersatz,
        e.tage_ohne_historie, e.tage_ohne_buchung,
        z.von AS zeitraum_von, z.bis_exklusiv - INTERVAL 1 DAY AS zeitraum_bis,
        CURDATE() AS stand
-FROM ergebnis e CROSS JOIN parameter z
+FROM ergebnis e
+JOIN vp_personal_u p ON p.persnr = e.persnr
+CROSS JOIN parameter z
 ORDER BY rang_faelle;
