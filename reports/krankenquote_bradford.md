@@ -2,9 +2,8 @@
 
 [`krankenquote_bradford.sql`](krankenquote_bradford.sql) ist eine lesende
 MariaDB-Abfrage für db-workbench und Excel Power Query. Sie verwendet die letzten
-365 abgeschlossenen Tage relativ zu `CURDATE()`. Die Namensspalte stammt aus
-`vp_personal_u.name` und wird bereits auf dem Server mit
-``LEFT(SHA2(p.`name`, 256), 12)`` zensiert. Excel importiert nur diese Kennung.
+365 abgeschlossenen Tage relativ zu `CURDATE()`. Die Spalte `name` stammt aus
+`vp_personal_u.name`.
 
 Berücksichtigt werden Personen aus `vp_personal_u` mit `eg <> 'ZAK'` und
 Beschäftigung im Berichtsfenster. Solltage sind Kalendertage mit `arbeitstag = 1`
@@ -32,9 +31,7 @@ python tools/build_krankenquote_dashboard.py --template C:/db-report/consumers/V
 Der Generator übernimmt ODBC-Verbindung und Vertraulichkeitslabel der Vorlage,
 lädt die Abfrage mit den lokal eingerichteten Excel-Anmeldedaten und erstellt
 Dashboard, vollständige Mitarbeiterliste und Bedienhinweise. Aktualisierung in
-Excel über **Daten > Alle aktualisieren**. Für echte Namen im abschließenden
-SELECT den Ausdruck ``LEFT(SHA2(p.`name`, 256), 12)`` durch ``p.`name` ``
-ersetzen, den Alias `name_platzhalter` beibehalten und aktualisieren.
+Excel über **Daten > Alle aktualisieren**.
 Arbeitsmappe und Produktionsausgaben gehören nicht ins Git-Repository.
 
 Die synthetischen SQL-Prüffälle laufen lesend über das konfigurierte

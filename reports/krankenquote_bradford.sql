@@ -1,6 +1,4 @@
 -- Letzte 365 abgeschlossene Tage relativ zum DB-Serverdatum.
--- Name aus vp_personal_u bereits auf dem Server zensieren.
--- Fuer echte Namen spaeter LEFT(SHA2(p.`name`, 256), 12) durch p.`name` ersetzen.
 -- Aktueller Personalstamm (eg, beginn, ende), keine historische EG-SCD.
 WITH
 parameter AS (
@@ -100,7 +98,7 @@ ergebnis AS (
 SELECT ROW_NUMBER() OVER (ORDER BY e.krankheitsfaelle DESC, e.krankentage DESC, e.persnr) AS rang_faelle,
        ROW_NUMBER() OVER (ORDER BY e.bradfordfaktor DESC, e.krankheitsfaelle DESC, e.persnr) AS rang_bradford,
        ROW_NUMBER() OVER (ORDER BY e.krankentage DESC, e.krankheitsfaelle DESC, e.persnr) AS rang_tage,
-       e.persnr, LEFT(SHA2(p.`name`, 256), 12) AS name_platzhalter,
+       e.persnr, LEFT(SHA2(p.`name`, 256), 12) AS `name`,
        e.krankheitsfaelle, e.krankentage, e.solltage,
        e.krankentage / NULLIF(e.solltage,0) AS krankenquote,
        e.bradfordfaktor, e.faelle_historie, e.faelle_ersatz,

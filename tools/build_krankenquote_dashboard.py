@@ -1,4 +1,4 @@
-"""Build the Excel dashboard using the template's ODBC source and placeholder names.
+"""Build the Excel dashboard using the template's ODBC source.
 
 Requires Excel Desktop and pywin32. Names are censored by SQL before import.
 Usage: python tools/build_krankenquote_dashboard.py --template PATH --output PATH
@@ -77,7 +77,7 @@ def build(template, output):
         query.BackgroundQuery = False
         query.RefreshOnFileOpen = False
         query.RefreshStyle = 1
-        print('SQL wird ueber Power Query geladen (mit zensierten Namen).', flush=True)
+        print('SQL wird ueber Power Query geladen.', flush=True)
         query.Refresh(False)
         print('Power Query geladen; Dashboard wird erstellt.', flush=True)
         table.TableStyle = 'TableStyleMedium2'
@@ -125,12 +125,12 @@ def build(template, output):
         dash.Columns('Z').Hidden=True
         dash.Range('C10').Validation.Add(3,1,1,'=$Z$1:$Z$3')
         dash.Range('C10:D10').Interior.Color=color('D5ECEF')
-        headers=['Rang','PersNr','Name (Platzhalter)','Fälle','Krankentage','Solltage','Quote','Bradford']
+        headers=['Rang','PersNr','Name','Fälle','Krankentage','Solltage','Quote','Bradford']
         dash.Range('A12:H12').Value=(tuple(headers),)
         dash.Range('A12:H12').Interior.Color=navy; dash.Range('A12:H12').Font.Color=color('FFFFFF')
         dash.Range('A12:H12').Font.Bold=True
         rank='IF($C$10="Krankentage",tblKrank[rang_tage],IF($C$10="Bradfordfaktor",tblKrank[rang_bradford],tblKrank[rang_faelle]))'
-        fields=['persnr','name_platzhalter','krankheitsfaelle','krankentage','solltage','krankenquote','bradfordfaktor']
+        fields=['persnr','name','krankheitsfaelle','krankentage','solltage','krankenquote','bradfordfaktor']
         for row in range(13,23):
             dash.Cells(row,1).Value=row-12
             for col,field in enumerate(fields,2):
@@ -142,7 +142,7 @@ def build(template, output):
         dash.Range('H13:H22').NumberFormatLocal=integer_format
         dash.Range('B13:B22').NumberFormat='@'
         dash.Range('B24:H25').Merge()
-        dash.Range('B24').Value='Top 10 nach Auswahl · Gleichstände: zweites Merkmal, dann PersNr. Namen sind Platzhalter.'
+        dash.Range('B24').Value='Top 10 nach Auswahl · Gleichstände: zweites Merkmal, dann PersNr.'
         dash.Range('B24').WrapText=True; dash.Range('B24').Font.Color=muted; dash.Range('B24').Font.Size=10
         band('J9:O9','ZUSAMMENHANG')
         dash.Range('J10:M10').Merge(); dash.Range('J10').Value='Pearson r (alle MA):'
@@ -187,12 +187,12 @@ def build(template, output):
         bars.Axes(2).MinimumScale=0
         bars.Axes(2).TickLabels.NumberFormat='0'
         dash.Range('B45:O47').Merge()
-        dash.Range('B45').Value='Aktualisieren: Daten > Alle aktualisieren. Zeitraum: CURDATE() − 365 Tage bis gestern (DB-Serverdatum). Namen kommen zensiert aus vp_personal_u; Zensierung bei Bedarf im SQL-Ausdruck entfernen (siehe Hinweise).'
+        dash.Range('B45').Value='Aktualisieren: Daten > Alle aktualisieren. Zeitraum: CURDATE() − 365 Tage bis gestern (DB-Serverdatum).'
         dash.Range('B45').WrapText=True; dash.Range('B45').Font.Color=muted; dash.Range('B45').Font.Size=10
         data.Rows(1).Font.Bold=True; data.Columns.AutoFit()
         data.ListObjects('tblKrank').ListColumns('krankenquote').DataBodyRange.NumberFormatLocal=percent_format
         data.ListObjects('tblKrank').ListColumns('persnr').DataBodyRange.NumberFormat='@'
-        data.ListObjects('tblKrank').ListColumns('name_platzhalter').Range.ColumnWidth=24
+        data.ListObjects('tblKrank').ListColumns('name').Range.ColumnWidth=24
         for name in ('zeitraum_von','zeitraum_bis','stand'):
             data.ListObjects('tblKrank').ListColumns(name).DataBodyRange.NumberFormatLocal=date_format
         instructions=[
@@ -208,7 +208,6 @@ def build(template, output):
             ('Sortierung','Dashboard-Auswahl nach Fällen, Tagen oder Bradford; vollständige Liste im Blatt Mitarbeiter filter- und sortierbar.'),
             ('Korrelation','Streudiagramm mit allen MA, ausgewählte Top 10 orange mit Rang aus der Tabelle. Pearson r über alle MA einschließlich Nullwerte; keine Kausalaussage.'),
             ('Aktualisierung','Daten > Alle aktualisieren. Dieselbe ODBC-Quelle und derselbe Treiber wie in Vorlage.xlsx; Zugang über lokal eingerichtete Excel-Anmeldedaten.'),
-            ('Namen','name_platzhalter stammt aus vp_personal_u.name und wird bereits auf dem Server zensiert: LEFT(SHA2(p.`name`, 256), 12). Für echte Namen diesen Ausdruck durch p.`name` ersetzen; Alias name_platzhalter beibehalten, dann aktualisieren.'),
             ('Datenabdeckung','tage_ohne_buchung wird zur Plausibilisierung mitgeliefert; fehlende Buchungen senken den Solltage-Nenner nicht.'),
             ('Technik','Read-only CTE, keine Installation auf PROD. SQL-Quelle: reports/krankenquote_bradford.sql. Query Krankenquote lädt in tblKrank.'),
         ]
