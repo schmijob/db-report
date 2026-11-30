@@ -1,0 +1,108 @@
+{
+  "delimiter": "auto",
+  "derived_columns": [
+    {
+      "destination_column": "filename",
+      "input_formats": [],
+      "labels": [],
+      "output_format": "%Y-%m-%d %H:%M:%S",
+      "required": true,
+      "source": "filename"
+    },
+    {
+      "destination_column": "filedate",
+      "input_formats": [],
+      "labels": [],
+      "output_format": "%Y-%m-%d %H:%M:%S",
+      "required": true,
+      "source": "file_modified"
+    }
+  ],
+  "drop_empty_columns": true,
+  "encoding": "auto",
+  "footer_markers": [],
+  "header_aliases": {},
+  "header_scan_rows": 40,
+  "pad_missing_trailing_fields": false,
+  "pdf_layout": {
+    "column_gap_points": 20.0,
+    "column_names": [
+      "pdf_line",
+      "pdf_value"
+    ]
+  },
+  "skip_repeated_headers": false,
+  "skip_rows_if_blank": [],
+  "value_rules": {},
+  "upload_defaults": {
+    "source_file": null,
+    "target_table": "tbl_import_fanf_pdf",
+    "source_columns": [
+      "pdf_line",
+      "pdf_value",
+      "filename",
+      "filedate"
+    ],
+    "target_columns": [
+      "fanf_pdf_import_id",
+      "filename",
+      "filedate",
+      "pdf_line",
+      "pdf_value",
+      "last_insert_update"
+    ],
+    "mapping": [
+      {
+        "source_index": 0,
+        "target": "pdf_line"
+      },
+      {
+        "source_index": 1,
+        "target": "pdf_value"
+      },
+      {
+        "source_index": 2,
+        "target": "filename"
+      },
+      {
+        "source_index": 3,
+        "target": "filedate"
+      }
+    ],
+    "source_order": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "source_enabled": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "target_enabled": {
+      "fanf_pdf_import_id": false,
+      "filename": true,
+      "filedate": true,
+      "pdf_line": true,
+      "pdf_value": true,
+      "last_insert_update": false
+    },
+    "target_values": {
+      "fanf_pdf_import_id": "-",
+      "filename": "filename",
+      "filedate": "filedate",
+      "pdf_line": "pdf_line",
+      "pdf_value": "pdf_value",
+      "last_insert_update": "-"
+    },
+    "conflict_mode": "insert",
+    "mode": "prod",
+    "post_upload_procedure": "proc_uebertrag_fanf_pdf",
+    "auto_confirm": true,
+    "clear_first": true,
+    "add_missing_columns": false,
+    "chunk_size": 500
+  }
+}

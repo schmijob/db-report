@@ -475,13 +475,15 @@ proc_uebertrag_fanf_pdf
      v
 tbl_uebertrag_fanf_pdf
      |
-     v
-tbl_uebertrag_fanf_pdf_parsed
-     |
      +-> tbl_uebertrag_fanf
      +-> tbl_uebertrag_fanf_funktion
      +-> tbl_uebertrag_fanf_changelog
 ```
+
+`tbl_uebertrag_fanf_pdf` is the persistent raw archive. The procedure derives
+per-function rows temporarily from it. When the staging table is empty, calling
+the procedure replays all archived files; after an import, it processes the
+files just archived.
 
 The FANF procedure family includes:
 
