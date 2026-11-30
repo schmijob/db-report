@@ -164,13 +164,13 @@ def build(template, output):
         series.XValues='=\''+workbook.Name+'\'!FallX'; series.Values='=\''+workbook.Name+'\'!TageY'
         series.MarkerStyle=8; series.MarkerSize=6
         series.Format.Line.Visible=0; series.MarkerForegroundColor=teal; series.MarkerBackgroundColor=teal
-        top=scatter.SeriesCollection().NewSeries(); top.Name='Top 10 (Auswahl)'
+        top=scatter.SeriesCollection().NewSeries(); top.Name='Top 10 (Rang)'
         top.XValues="=Dashboard!$D$13:$D$22"; top.Values="=Dashboard!$E$13:$E$22"
         top.MarkerStyle=8; top.MarkerSize=9; top.Format.Line.Visible=0
         top.MarkerForegroundColor=color('ED8B23'); top.MarkerBackgroundColor=color('ED8B23')
         top.ApplyDataLabels()
         for i in range(1,11):
-            top.Points(i).DataLabel.Formula=f'=Dashboard!$B${i+12}'
+            top.Points(i).DataLabel.Formula=f'=Dashboard!$A${i+12}'
             top.Points(i).DataLabel.Font.Size=8
         scatter.HasTitle=True; scatter.ChartTitle.Text='Krankheitsfälle × Krankentage'
         scatter.Axes(1).HasTitle=True; scatter.Axes(1).AxisTitle.Text='Krankheitsfälle'
@@ -185,7 +185,7 @@ def build(template, output):
         bars.HasTitle=True; bars.ChartTitle.Text='Bradford der ausgewählten Top 10'
         bars.HasLegend=False; bars.Axes(1).ReversePlotOrder=True
         bars.Axes(2).MinimumScale=0
-        bars.Axes(2).TickLabels.NumberFormat=integer_format
+        bars.Axes(2).TickLabels.NumberFormat='0'
         dash.Range('B45:O47').Merge()
         dash.Range('B45').Value='Aktualisieren: Daten > Alle aktualisieren. Zeitraum: CURDATE() − 365 Tage bis gestern (DB-Serverdatum). Namenszuordnung bei Bedarf über PersNr ergänzen; Platzhalter werden bei jeder Abfrage neu geladen.'
         dash.Range('B45').WrapText=True; dash.Range('B45').Font.Color=muted; dash.Range('B45').Font.Size=10
@@ -206,7 +206,7 @@ def build(template, output):
             ('Fensterrand','Fälle mit mindestens einem Krankentag im Fenster zählen einmal; nur Krankentage im Fenster gehen in Bradford ein.'),
             ('Bradfordfaktor','S² × D. S = Fallzahl inklusive Ersatzfälle, D = Krankentage an Solltagen. Beschreibende Kennzahl ohne Bewertungsschwellen.'),
             ('Sortierung','Dashboard-Auswahl nach Fällen, Tagen oder Bradford; vollständige Liste im Blatt Mitarbeiter filter- und sortierbar.'),
-            ('Korrelation','Streudiagramm mit allen MA, ausgewählte Top 10 orange mit PersNr. Pearson r über alle MA einschließlich Nullwerte; keine Kausalaussage.'),
+            ('Korrelation','Streudiagramm mit allen MA, ausgewählte Top 10 orange mit Rang aus der Tabelle. Pearson r über alle MA einschließlich Nullwerte; keine Kausalaussage.'),
             ('Aktualisierung','Daten > Alle aktualisieren. Dieselbe ODBC-Quelle und derselbe Treiber wie in Vorlage.xlsx; Zugang über lokal eingerichtete Excel-Anmeldedaten.'),
             ('Namen','SQL liest keinen Namen. name_platzhalter enthält nur [Name ersetzen]. Dauerhafte Namenszuordnung über separate Tabelle und PersNr ergänzen.'),
             ('Datenabdeckung','tage_ohne_buchung wird zur Plausibilisierung mitgeliefert; fehlende Buchungen senken den Solltage-Nenner nicht.'),
