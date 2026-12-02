@@ -160,8 +160,7 @@ SQL SECURITY DEFINER BEGIN
 				e.minuten, 
 				e.anwesenheit, 
 				e.tp,
-				e.filedate,
-				s.schicht AS stamm
+				e.filedate
 			FROM 
 				7000er e
 			LEFT JOIN 
@@ -172,36 +171,13 @@ SQL SECURITY DEFINER BEGIN
 										(SELECT MIN(s3.datum) FROM Stammschichten s3 WHERE s3.persnr = e.persnr)
 									)
 			
-		),
-		
-		virtuelle_Nachtschicht AS ( -- Dupliziert Alle Nacht-Stammschichten, für die es keine Spät-Buchung gibt
-			SELECT 
-				e.persnr, 
-				e.datum, 
-				e.`status`, 
-				e.schichtgruppe, 
-				NULL AS kommen, 
-				'Spät' COLLATE utf8mb4_unicode_ci AS schicht, 
-				0 AS minuten, 
-				e.anwesenheit,
-				e.tp,
-				e.filedate
-				-- e.stamm
-			FROM 
-				7000er_Schicht e
-			LEFT JOIN 
-				7000er_Schicht e2 ON e2.Schicht = 'Spät' AND e.persnr = e2.persnr AND e.datum = e2.datum
-			WHERE e.stamm = 'Nacht' AND e.anwesenheit <> 'Frei' and e2.Schicht is NULL
-         AND e.datum >= CURDATE()
-		)	
+		)
 		
 	
 		SELECT 
 			persnr, datum, `status`, schichtgruppe, kommen, schicht, minuten, anwesenheit, tp, filedate
 		FROM 
 			7000er_Schicht
-		UNION ALL 
-			SELECT * FROM virtuelle_Nachtschicht
 		UNION ALL 
 			SELECT * FROM Stage2 WHERE persnr < 7000 OR persnr > 8000 AND `status` <> 'PV' OR `status` IN ('S38', 'F38', 'N38', 'Sam', '')
 		
